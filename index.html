@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A11y Atlas | Audit Multi-Giurisdizione</title>
+    <meta
+      name="description"
+      content="Dashboard di assessment per mappare i gap di accessibilita di un sito rispetto a ADA, WCAG, UK Equality Act, California Unruh, EN 301 549, Israeli Standard 5568, Australian DDA e Canada ACA."
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#audit-workbench">Salta al tool di assessment</a>
+
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <p class="eyebrow">LEGAL-TECH ACCESSIBILITY BOARD</p>
+          <h1>A11y Atlas</h1>
+        </div>
+        <a class="ghost-link" href="#references">Riferimenti ufficiali</a>
+      </header>
+
+      <main>
+        <section class="hero panel">
+          <div class="hero-copy">
+            <p class="hero-kicker">Audit globale per siti web e servizi digitali</p>
+            <h2>
+              Analizza un sito contro ADA, WCAG, UK Equality Act, Unruh, EN 301
+              549, Israeli 5568, Australian DDA e Canada ACA.
+            </h2>
+            <p class="hero-text">
+              Questo MVP non sostituisce un parere legale: traduce i gap tecnici e
+              di governance in un report leggibile per team prodotto, design,
+              procurement e compliance.
+            </p>
+
+            <div class="hero-actions">
+              <a class="button button-primary" href="#audit-workbench"
+                >Apri il workbench</a
+              >
+              <button class="button button-secondary" id="commerceDemoButton" type="button">
+                Carica demo e-commerce
+              </button>
+            </div>
+
+            <ul class="hero-metrics" aria-label="Metriche del prodotto">
+              <li>
+                <strong>8</strong>
+                <span>framework monitorati</span>
+              </li>
+              <li>
+                <strong>14</strong>
+                <span>controlli ad alto impatto</span>
+              </li>
+              <li>
+                <strong>1</strong>
+                <span>report copiabile in pochi minuti</span>
+              </li>
+            </ul>
+          </div>
+
+          <aside class="hero-side" aria-label="Perimetro del dashboard">
+            <div class="signal-card rise-delayed-1">
+              <p class="signal-label">Cosa valuta</p>
+              <p class="signal-value">Web, documenti, moduli, media, governance</p>
+            </div>
+            <div class="signal-card rise-delayed-2">
+              <p class="signal-label">Baseline tecnica</p>
+              <p class="signal-value">WCAG-oriented, con mappatura legale per mercato</p>
+            </div>
+            <div class="signal-card rise-delayed-3">
+              <p class="signal-label">Output</p>
+              <p class="signal-value">
+                Rischio per giurisdizione, priorita tecniche e nota operativa
+              </p>
+            </div>
+          </aside>
+        </section>
+
+        <section class="frameworks panel">
+          <div class="section-heading">
+            <p class="eyebrow">Framework Map</p>
+            <h2>I framework sono simili nel risultato, non identici nel perimetro.</h2>
+            <p>
+              La dashboard usa WCAG come ossatura tecnica e aggiunge segnali su
+              documenti, feedback, piani di accessibilita e obblighi di servizio.
+            </p>
+          </div>
+          <div class="framework-grid" id="frameworkGrid" aria-live="polite"></div>
+        </section>
+
+        <section class="workbench panel" id="audit-workbench">
+          <div class="section-heading">
+            <p class="eyebrow">Audit Workbench</p>
+            <h2>Configura il perimetro e valuta i controlli chiave.</h2>
+            <p>
+              Inserisci il sito target, seleziona i mercati da coprire e marca ogni
+              controllo come conforme, parziale, critico o non testato.
+            </p>
+          </div>
+
+          <div class="workbench-grid">
+            <form class="control-panel" id="auditForm">
+              <div class="field-group">
+                <label for="urlInput">URL del sito o servizio digitale</label>
+                <input
+                  id="urlInput"
+                  name="url"
+                  type="url"
+                  placeholder="https://esempio.com"
+                  inputmode="url"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="sectorSelect">Settore</label>
+                <select id="sectorSelect" name="sector">
+                  <option value="ecommerce">E-commerce</option>
+                  <option value="public">Pubblica amministrazione</option>
+                  <option value="saas">SaaS / piattaforma</option>
+                  <option value="education">Education</option>
+                  <option value="healthcare">Healthcare</option>
+                  <option value="travel">Travel / booking</option>
+                </select>
+              </div>
+
+              <fieldset class="field-group market-picker">
+                <legend>Mercati e standard da includere nel report</legend>
+                <div class="market-options" id="marketOptions"></div>
+              </fieldset>
+
+              <section class="scan-box" aria-labelledby="scan-box-heading">
+                <div class="scan-box-head">
+                  <div>
+                    <p class="eyebrow">Scanner live</p>
+                    <h3 id="scan-box-heading">Playwright + axe</h3>
+                  </div>
+                  <p class="scan-hint" id="scanHint">
+                    Analizza la pagina live e precompila la checklist con evidenze
+                    automatiche. Le correzioni manuali restano possibili.
+                  </p>
+                </div>
+                <div class="action-row">
+                  <button class="button button-primary" id="scanButton" type="button">
+                    Avvia scansione automatica
+                  </button>
+                </div>
+              </section>
+
+              <div class="action-row">
+                <button class="button button-secondary" id="publicDemoButton" type="button">
+                  Carica demo pubblico
+                </button>
+                <button class="button button-secondary" id="resetButton" type="button">
+                  Reset audit
+                </button>
+              </div>
+            </form>
+
+            <section
+              class="report-panel"
+              aria-labelledby="report-heading"
+              aria-live="polite"
+            >
+              <div class="report-topline">
+                <div>
+                  <p class="eyebrow">Executive Snapshot</p>
+                  <h3 id="report-heading">Stato corrente</h3>
+                </div>
+                <div class="coverage-chip" id="coverageChip">Copertura 0/14</div>
+              </div>
+
+              <div class="scoreboard">
+                <div class="score-ring" id="scoreRing" style="--score: 0">
+                  <span id="overallScore">0</span>
+                </div>
+                <div class="score-copy">
+                  <p class="risk-badge" id="riskBadge">Screening iniziale</p>
+                  <p id="summaryLead">
+                    Compila la checklist per generare una lettura operativa del
+                    rischio.
+                  </p>
+                  <p class="summary-detail" id="summaryDetail">
+                    La copertura del test influenza la forza del report finale.
+                  </p>
+                </div>
+              </div>
+
+              <div class="priority-box">
+                <h4>Priorita immediate</h4>
+                <ul id="priorityList"></ul>
+              </div>
+
+              <div class="automation-panel" aria-live="polite">
+                <div class="report-topline">
+                  <div>
+                    <p class="eyebrow">Scanner automatico</p>
+                    <h4 id="scanHeading">Nessuna scansione eseguita</h4>
+                  </div>
+                  <div class="scan-badge scan-idle" id="scanStatusBadge">Idle</div>
+                </div>
+                <p class="summary-detail" id="scanMeta">
+                  Avvia il server locale e lancia una scansione per importare evidenze
+                  tecniche automatiche.
+                </p>
+                <ul class="automation-summary" id="scanSummaryList"></ul>
+              </div>
+
+              <div class="framework-score-grid" id="frameworkScoreGrid"></div>
+
+              <div class="report-export">
+                <div class="report-export-head">
+                  <h4>Report pronto da condividere</h4>
+                  <button class="button button-primary" id="copyReportButton" type="button">
+                    Copia report
+                  </button>
+                </div>
+                <pre id="reportOutput">Il report verra generato qui.</pre>
+                <p class="copy-feedback" id="copyFeedback" role="status"></p>
+              </div>
+
+              <div class="findings-zone" aria-live="polite">
+                <div class="report-export-head">
+                  <h4>Top findings automatici</h4>
+                </div>
+                <div class="finding-list" id="findingList"></div>
+              </div>
+            </section>
+          </div>
+
+          <section class="checklist-zone" aria-labelledby="checklist-heading">
+            <div class="checklist-head">
+              <h3 id="checklist-heading">Checklist operativa</h3>
+              <p>
+                I controlli coprono il nucleo tecnico WCAG piu gli elementi
+                documentali e di governance che spesso emergono in diligence e
+                procurement.
+              </p>
+            </div>
+            <div class="checklist-grid" id="checklistGrid"></div>
+          </section>
+        </section>
+
+        <section class="process panel">
+          <div class="section-heading">
+            <p class="eyebrow">Metodo</p>
+            <h2>Come leggere questo punteggio</h2>
+          </div>
+          <div class="process-grid">
+            <article>
+              <h3>1. Screening tecnico</h3>
+              <p>
+                Il dashboard condensa i failure mode piu esposti: tastiera, focus,
+                contrasto, moduli, componenti dinamici, documenti e media.
+              </p>
+            </article>
+            <article>
+              <h3>2. Mappatura normativa</h3>
+              <p>
+                Ogni gap viene riflesso sui framework selezionati. Alcune leggi non
+                definiscono uno standard tecnico proprio, quindi il mapping resta
+                interpretativo.
+              </p>
+            </article>
+            <article>
+              <h3>3. Validazione finale</h3>
+              <p>
+                Per un audit reale servono test assistive tech, revisione di
+                documenti/PDF, journey critici e conferma con consulenza legale.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="references panel" id="references">
+          <div class="section-heading">
+            <p class="eyebrow">Riferimenti ufficiali</p>
+            <h2>Fonti usate per impostare il perimetro del sito</h2>
+            <p>
+              I link sotto portano a fonti ufficiali o primarie. Il sito rimane un
+              tool operativo, non un sostituto della lettura integrale delle norme.
+            </p>
+          </div>
+          <div class="reference-grid" id="referenceGrid"></div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "a11y-atlas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scanner di accessibilita multi-giurisdizione con Playwright e axe.",
+  "scripts": {
+    "start": "node server.js",
+    "scan": "node scan-url.js"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.0.0",
+    "playwright": "^1.0.0"
+  }
+}
