@@ -507,6 +507,10 @@ const state = {
     phase: "idle",
     result: null,
     error: "",
+    options: {
+      enabled: false,
+      maxPages: 1,
+    },
   },
 };
 
@@ -533,6 +537,8 @@ const resetButton = document.getElementById("resetButton");
 const auditForm = document.getElementById("auditForm");
 const scanButton = document.getElementById("scanButton");
 const scanHint = document.getElementById("scanHint");
+const crawlEnabledInput = document.getElementById("crawlEnabledInput");
+const crawlMaxPagesInput = document.getElementById("crawlMaxPagesInput");
 const scanHeading = document.getElementById("scanHeading");
 const scanStatusBadge = document.getElementById("scanStatusBadge");
 const scanMeta = document.getElementById("scanMeta");
@@ -570,6 +576,49 @@ function normalizeScanUrl(value) {
     throw new Error("Sono supportati solo URL http e https.");
   }
   return url.toString();
+}
+
+function safeCompactUrl(value) {
+  if (!String(value || "").trim()) {
+    return "";
+  }
+
+  try {
+    const url = new URL(value);
+    return `${url.pathname || "/"}${url.search || ""}`;
+  } catch {
+    return String(value).trim();
+  }
+}
+
+function parseCrawlMaxPages(value) {
+  const parsed = Number.parseInt(String(value || "").trim(), 10);
+  if (!Number.isFinite(parsed)) {
+    return 5;
+  }
+
+  return Math.min(20, Math.max(2, parsed));
+}
+
+function currentCrawlOptions() {
+  if (!crawlEnabledInput.checked) {
+    return {
+      enabled: false,
+      maxPages: 1,
+    };
+  }
+
+  return {
+    enabled: true,
+    maxPages: parseCrawlMaxPages(crawlMaxPagesInput.value),
+  };
+}
+
+function syncCrawlControls(normalizeValue = false) {
+  if (normalizeValue || !String(crawlMaxPagesInput.value || "").trim()) {
+    crawlMaxPagesInput.value = String(parseCrawlMaxPages(crawlMaxPagesInput.value));
+  }
+  crawlMaxPagesInput.disabled = !crawlEnabledInput.checked;
 }
 
 function selectedStandards() {
@@ -820,22 +869,30 @@ function renderReferences() {
 }
 
 function renderScanPanel() {
+  syncCrawlControls();
+  const selectedCrawl = currentCrawlOptions();
+
   if (window.location.protocol === "file:") {
     scanButton.disabled = true;
     scanHint.textContent =
-      "Per usare lo scanner automatico avvia il progetto con `npm start` e apri il sito via http://localhost.";
+      "Per usare lo scanner automatico e il crawl avvia il progetto con `npm start` e apri il sito via http://localhost.";
   } else {
     scanButton.disabled = state.scan.phase === "running";
     scanHint.textContent =
-      "Analizza la pagina live e precompila la checklist con evidenze automatiche. Le correzioni manuali restano possibili.";
+      selectedCrawl.enabled
+        ? `Analizza la pagina iniziale e segue fino a ${selectedCrawl.maxPages} pagine interne dello stesso dominio.`
+        : "Analizza la pagina live e precompila la checklist con evidenze automatiche. Le correzioni manuali restano possibili.";
   }
 
   if (state.scan.phase === "running") {
+    const runningOptions = state.scan.options || { enabled: false, maxPages: 1 };
     scanHeading.textContent = "Scansione in corso";
     scanStatusBadge.className = "scan-badge scan-running";
     scanStatusBadge.textContent = "Running";
     scanMeta.textContent =
-      "Playwright sta caricando la pagina e avviando i controlli automatici axe.";
+      runningOptions.enabled
+        ? `Playwright sta seguendo i link interni e aggregando i controlli automatici axe fino a ${runningOptions.maxPages} pagine.`
+        : "Playwright sta caricando la pagina e avviando i controlli automatici axe.";
     scanSummaryList.innerHTML =
       "<li>Attendi il completamento della scansione. I controlli manuali resteranno modificabili.</li>";
     findingList.innerHTML = "";
@@ -855,6 +912,7 @@ function renderScanPanel() {
 
   if (state.scan.phase === "ready" && state.scan.result) {
     const { result } = state.scan;
+    const isCrawl = result.mode === "crawl";
     const highlights = Object.entries(result.checklist)
       .map(([id, entry]) => ({
         id,
@@ -867,29 +925,80 @@ function renderScanPanel() {
       })
       .slice(0, 6);
 
-    scanHeading.textContent = `${result.stats.violations} violazioni, ${result.stats.incomplete} review item`;
+    scanHeading.textContent = isCrawl
+      ? `${result.stats.violations} violazioni, ${result.stats.incomplete} review item, ${result.stats.pagesScanned} pagine`
+      : `${result.stats.violations} violazioni, ${result.stats.incomplete} review item`;
     scanStatusBadge.className = "scan-badge scan-ready";
     scanStatusBadge.textContent = "Ready";
-    scanMeta.textContent = `${result.title} · ${result.finalUrl} · scansionato il ${new Date(
-      result.scannedAt
-    ).toLocaleString("it-IT")}`;
+    scanMeta.textContent = isCrawl
+      ? `Crawl interno su ${result.stats.pagesScanned}/${result.crawl.maxPages} pagine · root ${result.finalUrl} · scansionato il ${new Date(
+          result.scannedAt
+        ).toLocaleString("it-IT")}`
+      : `${result.title} · ${result.finalUrl} · scansionato il ${new Date(
+          result.scannedAt
+        ).toLocaleString("it-IT")}`;
 
-    scanSummaryList.innerHTML = highlights.length
-      ? highlights
-          .map(
-            (entry) => `
-              <li>
-                <strong>${entry.title}</strong>: ${statusConfig[entry.status].label}.
-                ${entry.reason}
-              </li>
-            `
-          )
-          .join("")
-      : "<li>Nessun highlight automatico rilevante. La pagina appare stabile sul perimetro scansionato.</li>";
+    const summaryItems = [];
+
+    if (isCrawl) {
+      const pagesPreview = result.crawl.pages
+        .slice(0, 4)
+        .map((page) => {
+          const label = statusConfig[page.worstStatus]
+            ? statusConfig[page.worstStatus].label.toLowerCase()
+            : "non classificato";
+          return `${safeCompactUrl(page.finalUrl)} (${label})`;
+        })
+        .join(", ");
+      const extraPages =
+        result.crawl.pages.length > 4 ? `, +${result.crawl.pages.length - 4} altre` : "";
+
+      summaryItems.push(`
+        <li>
+          <strong>Perimetro</strong>: visitate ${result.stats.pagesScanned}/${result.crawl.maxPages} pagine interne.
+          ${pagesPreview}${extraPages}.
+        </li>
+      `);
+    }
+
+    if (result.crawl.pageErrors.length) {
+      summaryItems.push(`
+        <li>
+          <strong>Pagine non lette</strong>: ${result.crawl.pageErrors.length} URL hanno restituito errore o timeout durante il crawl.
+        </li>
+      `);
+    }
+
+    if (highlights.length) {
+      summaryItems.push(
+        ...highlights.map(
+          (entry) => `
+            <li>
+              <strong>${entry.title}</strong>: ${statusConfig[entry.status].label}.
+              ${entry.reason}
+            </li>
+          `
+        )
+      );
+    } else {
+      summaryItems.push(
+        `<li>${
+          isCrawl
+            ? "Nessun highlight automatico rilevante nel set di pagine analizzato."
+            : "Nessun highlight automatico rilevante. La pagina appare stabile sul perimetro scansionato."
+        }</li>`
+      );
+    }
+
+    scanSummaryList.innerHTML = summaryItems.join("");
 
     findingList.innerHTML = result.findings.length
       ? result.findings.slice(0, 6).map(renderFindingCard).join("")
-      : '<div class="finding-card"><p>Nessuna violazione automatica esposta dal motore axe nella pagina analizzata.</p></div>';
+      : `<div class="finding-card"><p>${
+          isCrawl
+            ? "Nessuna violazione automatica esposta dal motore axe nel crawl analizzato."
+            : "Nessuna violazione automatica esposta dal motore axe nella pagina analizzata."
+        }</p></div>`;
     return;
   }
 
@@ -897,14 +1006,27 @@ function renderScanPanel() {
   scanStatusBadge.className = "scan-badge scan-idle";
   scanStatusBadge.textContent = "Idle";
   scanMeta.textContent =
-    "Avvia il server locale e lancia una scansione per importare evidenze tecniche automatiche.";
+    "Avvia il server locale e lancia una scansione o un crawl per importare evidenze tecniche automatiche.";
   scanSummaryList.innerHTML =
-    "<li>Lo scanner usa Playwright + axe e compila i controlli che possono essere stimati automaticamente.</li>";
+    "<li>Lo scanner usa Playwright + axe e puo seguire link interni dello stesso dominio per aggregare i controlli automatici.</li>";
   findingList.innerHTML =
     '<div class="finding-card"><p>I finding automatici compariranno qui dopo la prima scansione.</p></div>';
 }
 
 function renderFindingCard(finding) {
+  const scopePill =
+    finding.pageCount > 1
+      ? `<span class="finding-pill">${finding.pageCount} pagine</span>`
+      : "";
+  const pagesMarkup =
+    finding.pages && finding.pages.length
+      ? `<p class="finding-pages">Pagine: ${finding.pages
+          .map((pageUrl) => safeCompactUrl(pageUrl))
+          .join(", ")}</p>`
+      : finding.pageUrl
+        ? `<p class="finding-pages">Pagina: ${safeCompactUrl(finding.pageUrl)}</p>`
+        : "";
+
   return `
     <article class="finding-card">
       <div class="finding-card-header">
@@ -915,9 +1037,11 @@ function renderFindingCard(finding) {
         <div class="finding-meta">
           <span class="finding-pill ${finding.impact}">${finding.impact}</span>
           <span class="finding-pill ${finding.source}">${finding.source}</span>
+          ${scopePill}
         </div>
       </div>
       <p>${finding.description}</p>
+      ${pagesMarkup}
       ${
         finding.nodes.length
           ? `
@@ -996,10 +1120,23 @@ function reportText({ overall, activeStandards, scored, priorities, tested }) {
       ? [
           "",
           "Scanner automatico:",
-          `- Pagina analizzata: ${state.scan.result.finalUrl}`,
+          `- Modalita: ${
+            state.scan.result.mode === "crawl"
+              ? `crawl interno (${state.scan.result.stats.pagesScanned}/${state.scan.result.crawl.maxPages} pagine)`
+              : "pagina singola"
+          }`,
+          `- Root analizzata: ${state.scan.result.finalUrl}`,
           `- Axe violations: ${state.scan.result.stats.violations}`,
           `- Axe review items: ${state.scan.result.stats.incomplete}`,
-          `- Mobile overflow ratio: ${state.scan.result.signals.mobileOverflowRatio}`,
+          `- Mobile overflow ratio massimo: ${state.scan.result.signals.mobileOverflowRatio}`,
+          ...(state.scan.result.mode === "crawl"
+            ? [
+                `- Pagine visitate: ${state.scan.result.crawl.pages
+                  .slice(0, 5)
+                  .map((page) => safeCompactUrl(page.finalUrl))
+                  .join(", ")}`,
+              ]
+            : []),
         ]
       : [];
 
@@ -1025,6 +1162,7 @@ function reportText({ overall, activeStandards, scored, priorities, tested }) {
 }
 
 function updateReport() {
+  syncCrawlControls();
   const activeStandards = selectedStandards();
   const scored = activeStandards.map((standard) => ({
     ...standard,
@@ -1058,7 +1196,9 @@ function updateReport() {
 
     const scanPrefix =
       state.scan.phase === "ready" && state.scan.result
-        ? "Lo score include una precompilazione automatica Playwright + axe."
+        ? state.scan.result.mode === "crawl"
+          ? `Lo score include una precompilazione automatica Playwright + axe su ${state.scan.result.stats.pagesScanned} pagine.`
+          : "Lo score include una precompilazione automatica Playwright + axe."
         : "Lo score deriva dalla checklist corrente.";
 
     summaryLead.textContent = `${siteLabel} mostra uno score di ${overall}/100 sui framework selezionati.`;
@@ -1110,6 +1250,10 @@ function resetAutomationState() {
     phase: "idle",
     result: null,
     error: "",
+    options: {
+      enabled: false,
+      maxPages: 1,
+    },
   };
 }
 
@@ -1121,12 +1265,15 @@ function loadDemo(profileName) {
 
   urlInput.value = profile.url;
   sectorSelect.value = profile.sector;
+  crawlEnabledInput.checked = false;
+  crawlMaxPagesInput.value = "5";
   state.audit = {
     ...Object.fromEntries(checklist.map((item) => [item.id, "untested"])),
     ...profile.audit,
   };
   resetAutomationState();
   copyFeedback.textContent = "";
+  syncCrawlControls(true);
   renderChecklist();
   updateReport();
 }
@@ -1139,6 +1286,7 @@ function resetAudit() {
   state.audit = Object.fromEntries(checklist.map((item) => [item.id, "untested"]));
   resetAutomationState();
   copyFeedback.textContent = "";
+  syncCrawlControls(true);
   renderChecklist();
   updateReport();
 }
@@ -1156,10 +1304,12 @@ async function copyReport() {
 async function runScan() {
   try {
     const targetUrl = normalizeScanUrl(urlInput.value);
+    const crawl = currentCrawlOptions();
     state.scan = {
       phase: "running",
       result: null,
       error: "",
+      options: crawl,
     };
     copyFeedback.textContent = "";
     updateReport();
@@ -1169,7 +1319,7 @@ async function runScan() {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ url: targetUrl }),
+      body: JSON.stringify({ url: targetUrl, crawl }),
     });
 
     const payload = await response.json().catch(() => ({}));
@@ -1182,6 +1332,7 @@ async function runScan() {
       phase: "ready",
       result: payload.scan,
       error: "",
+      options: crawl,
     };
 
     applyAutomatedChecklist(payload.scan);
@@ -1192,6 +1343,7 @@ async function runScan() {
       phase: "error",
       result: null,
       error: error.message || "Errore sconosciuto durante la scansione.",
+      options: state.scan.options,
     };
     updateReport();
   }
@@ -1204,6 +1356,15 @@ function bindEvents() {
 
   urlInput.addEventListener("input", updateReport);
   sectorSelect.addEventListener("change", updateReport);
+  crawlEnabledInput.addEventListener("change", () => {
+    syncCrawlControls(true);
+    updateReport();
+  });
+  crawlMaxPagesInput.addEventListener("input", updateReport);
+  crawlMaxPagesInput.addEventListener("blur", () => {
+    syncCrawlControls(true);
+    updateReport();
+  });
   copyReportButton.addEventListener("click", copyReport);
   commerceDemoButton.addEventListener("click", () => loadDemo("ecommerce"));
   publicDemoButton.addEventListener("click", () => loadDemo("public"));

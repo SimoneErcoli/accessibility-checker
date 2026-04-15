@@ -99,7 +99,10 @@ async function handleScan(request, response) {
   try {
     const payload = await parseJsonBody(request);
     const targetUrl = normalizeTargetUrl(payload.url || "");
-    const result = await runAccessibilityScan({ url: targetUrl });
+    const result = await runAccessibilityScan({
+      url: targetUrl,
+      crawl: payload.crawl,
+    });
     sendJson(response, 200, { ok: true, scan: result });
   } catch (error) {
     const statusCode = error.statusCode || 500;

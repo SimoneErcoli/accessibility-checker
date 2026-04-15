@@ -143,6 +143,28 @@
                     automatiche. Le correzioni manuali restano possibili.
                   </p>
                 </div>
+                <div class="crawl-options">
+                  <label class="toggle-field" for="crawlEnabledInput">
+                    <input id="crawlEnabledInput" name="crawlEnabled" type="checkbox" />
+                    <span>
+                      <strong>Crawl interno multi-pagina</strong>
+                      <small>Segue i link interni dello stesso dominio e aggrega i finding.</small>
+                    </span>
+                  </label>
+
+                  <div class="field-group inline-field">
+                    <label for="crawlMaxPagesInput">Max pagine</label>
+                    <input
+                      id="crawlMaxPagesInput"
+                      name="crawlMaxPages"
+                      type="number"
+                      min="2"
+                      max="20"
+                      step="1"
+                      value="5"
+                    />
+                  </div>
+                </div>
                 <div class="action-row">
                   <button class="button button-primary" id="scanButton" type="button">
                     Avvia scansione automatica

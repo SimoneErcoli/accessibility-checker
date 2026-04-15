@@ -38,6 +38,7 @@ Applicazione locale per valutare un sito web rispetto a:
 - presenta i framework normativi in modo sintetico
 - permette un audit guidato su 14 controlli ad alto impatto
 - lancia una scansione automatica con Playwright + axe su un URL reale
+- puo eseguire un crawl interno multi-pagina sullo stesso dominio con limite configurabile
 - precompila la checklist con evidenze tecniche automatiche e finding prioritizzati
 - genera uno score multi-giurisdizione
 - produce un report copiabile per team prodotto/compliance
@@ -50,12 +51,18 @@ Puoi anche lanciare una scansione diretta da terminale:
 npm run scan -- https://example.com
 ```
 
+Per attivare il crawl multi-pagina:
+
+```bash
+npm run scan -- https://example.com --crawl --max-pages 5
+```
+
 ## Limiti del MVP
 
-- analizza una pagina alla volta, non un intero crawl del sito
+- il crawl segue solo link interni dello stesso dominio e non gestisce journey autenticati
 - non sostituisce test assistive tech, journey completi, verifica PDF o consulenza legale
 - alcuni controlli restano volutamente `partial` o `untested` perche non sono affidabili in sola automazione
 
 ## Possibile step successivo
 
-Estendere il backend con crawl multi-pagina, autenticazione per journey protetti, export PDF e storico scansioni.
+Estendere il backend con autenticazione per journey protetti, export PDF, storico scansioni e politiche di crawl piu avanzate.
