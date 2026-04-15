@@ -1,5 +1,5 @@
 {
-  "name": "a11y-atlas",
+  "name": "accessibility-checker",
   "version": "0.1.0",
   "private": true,
   "description": "Scanner di accessibilita multi-giurisdizione con Playwright e axe.",
